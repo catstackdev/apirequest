@@ -255,6 +255,9 @@ func (v Validator) collectPlans(value reflect.Value, prefix string, visiting map
 		if value.IsNil() {
 			return nil
 		}
+		if err := v.validateStructConfig(value.Elem().Type(), prefix, make(map[reflect.Type]bool)); err != nil {
+			return err
+		}
 		return v.collectPlans(value.Elem(), prefix, visiting, plans)
 	}
 	if value.Kind() == reflect.Pointer {

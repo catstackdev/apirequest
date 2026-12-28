@@ -558,6 +558,26 @@ func TestValidatorPreflightsNestedSchemasWithoutValues(t *testing.T) {
 	assertConfigError(t, (Validator{}).Validate(nilRoot), ErrInvalidRuleParameter)
 }
 
+func TestValidatorPreflightsInterfaceHeldStructs(t *testing.T) {
+	type Child struct {
+		Value string `json:"value" validate:"unknown_rule"`
+	}
+	type Input struct {
+		Child any `json:"child"`
+	}
+
+	t.Run("populated interface", func(t *testing.T) {
+		err := (Validator{}).Validate(Input{Child: Child{Value: "present"}})
+		assertConfigError(t, err, ErrUnknownValidationRule)
+	})
+
+	t.Run("typed nil pointer in interface", func(t *testing.T) {
+		var child *Child
+		err := (Validator{}).Validate(Input{Child: child})
+		assertConfigError(t, err, ErrUnknownValidationRule)
+	})
+}
+
 func TestValidatorPointerEmailAndRangeRules(t *testing.T) {
 	email := "a@example.test"
 	name := "Ada"
