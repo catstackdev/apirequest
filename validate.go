@@ -3,6 +3,7 @@ package apirequest
 import (
 	"fmt"
 	"math"
+	"math/big"
 	"net/mail"
 	"reflect"
 	"strconv"
@@ -410,12 +411,7 @@ func (v Validator) checkRule(rule string, ctx ValidationContext) bool {
 		}
 		return false
 	case "min", "max":
-		limit, _ := strconv.ParseFloat(ctx.Parameter, 64) // checked before evaluation
-		n, _ := numericOrLength(value)                    // field type checked before evaluation
-		if rule == "min" {
-			return n >= limit
-		}
-		return n <= limit
+		return meetsMinMax(value, ctx.Parameter, rule)
 	default:
 		return false
 	}
@@ -492,19 +488,36 @@ func isEmpty(value reflect.Value) bool {
 	return false
 }
 
-func numericOrLength(value reflect.Value) (float64, bool) {
+func meetsMinMax(value reflect.Value, parameter, rule string) bool {
+	limit, ok := new(big.Rat).SetString(parameter)
+	if !ok {
+		// Configuration validation already checked this parameter. Keep the
+		// runtime path defensive if a Validator was copied or constructed oddly.
+		return false
+	}
+
+	var actual *big.Rat
 	switch value.Kind() {
 	case reflect.String, reflect.Array, reflect.Slice, reflect.Map:
-		return float64(value.Len()), true
+		actual = new(big.Rat).SetInt64(int64(value.Len()))
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return float64(value.Int()), true
+		actual = new(big.Rat).SetInt64(value.Int())
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		return float64(value.Uint()), true
+		actual = new(big.Rat).SetInt(new(big.Int).SetUint64(value.Uint()))
 	case reflect.Float32, reflect.Float64:
-		return value.Float(), true
+		n, _ := strconv.ParseFloat(parameter, 64) // checked before evaluation
+		if rule == "min" {
+			return value.Float() >= n
+		}
+		return value.Float() <= n
 	default:
-		return 0, false
+		return false
 	}
+	comparison := actual.Cmp(limit)
+	if rule == "min" {
+		return comparison >= 0
+	}
+	return comparison <= 0
 }
 
 func supportsMinMax(kind reflect.Kind) bool {

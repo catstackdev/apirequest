@@ -77,6 +77,25 @@ func TestValidatorEmptyValues(t *testing.T) {
 	})
 }
 
+func TestValidatorMinMaxPreservesLargeIntegerPrecision(t *testing.T) {
+	type Input struct {
+		TooLarge int64  `validate:"max=9007199254740992"`
+		AtLeast  uint64 `validate:"min=9007199254740993"`
+	}
+
+	err := NewValidator().Validate(Input{
+		TooLarge: 9007199254740993,
+		AtLeast:  9007199254740993,
+	})
+	var validationErr *Error
+	if !errors.As(err, &validationErr) || len(validationErr.Details) != 1 {
+		t.Fatalf("Validate() error = %#v, want one max detail", err)
+	}
+	if got := validationErr.Details[0]; got.Field != "TooLarge" || got.Code != "max" {
+		t.Fatalf("validation detail = %#v, want TooLarge max failure", got)
+	}
+}
+
 func TestValidatorCustomRuleRunsOnEmptyOnlyWhenConfigured(t *testing.T) {
 	var calls int
 	rule := func(ctx ValidationContext) bool { calls++; return ctx.Value != "" }
