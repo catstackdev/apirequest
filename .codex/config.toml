@@ -1,0 +1,19 @@
+[mcp_servers.iwe-local-knowledge]
+command = "/opt/homebrew/bin/iwec"
+args = ["--workspace", "."]
+enabled = true
+
+[mcp_servers.iwe-local-knowledge.tools.iwe_tree]
+approval_mode = "approve"
+
+[mcp_servers.iwe-local-knowledge.tools.iwe_retrieve]
+approval_mode = "approve"
+
+[mcp_servers.iwe-local-knowledge.tools.iwe_update]
+approval_mode = "approve"
+
+[mcp_servers.iwe-local-knowledge.tools.iwe_create]
+approval_mode = "approve"
+
+[mcp_servers.iwe-local-knowledge.tools.iwe_find]
+approval_mode = "approve"
