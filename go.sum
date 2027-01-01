@@ -1,5 +1,5 @@
-github.com/catstackdev/apiresponse v0.1.3 h1:2jNpi3oKSW3+qskkrYTMiXty2Rbh3wbOcTrIp9HGvLY=
-github.com/catstackdev/apiresponse v0.1.3/go.mod h1:H/7g4GqtZe9PHTUocu4UMsHAEkxEGG9aG1H+INvJcLs=
+github.com/catstackdev/apiresponse v0.1.3-0.20261014110721-170597f04ea8 h1:HCC1O3j7rBbVqUC37OnKVjz9r7ugBRb/gyXxNVqDCt0=
+github.com/catstackdev/apiresponse v0.1.3-0.20261014110721-170597f04ea8/go.mod h1:H/7g4GqtZe9PHTUocu4UMsHAEkxEGG9aG1H+INvJcLs=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/gabriel-vasile/mimetype v1.4.3 h1:in2uUcidCuFcDKtdcBxlR0rJ1+fsokWf+uqxgUFjbI0=
