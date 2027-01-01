@@ -9,6 +9,10 @@ import (
 )
 
 func main() {
+	_ = http.ListenAndServe(":8080", apiresponse.Recover(newHandler()))
+}
+
+func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
 		page, err := apirequest.ParseQuery(r.URL.Query()).Int("page", 1)
@@ -21,5 +25,5 @@ func main() {
 		}
 		_ = apiresponse.Write(w, http.StatusOK, apiresponse.OK(map[string]int{"page": page}))
 	})
-	_ = http.ListenAndServe(":8080", apiresponse.Recover(mux))
+	return mux
 }

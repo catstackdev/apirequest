@@ -215,7 +215,7 @@ func (v Validator) validateStructConfig(typ reflect.Type, prefix string, visitin
 	defer delete(visiting, typ)
 	for i := 0; i < typ.NumField(); i++ {
 		field := typ.Field(i)
-		if !field.IsExported() {
+		if !field.IsExported() && !isUnexportedEmbeddedStruct(field) {
 			continue
 		}
 		jsonName, skip, flatten := validationFieldName(field)
@@ -226,18 +226,20 @@ func (v Validator) validateStructConfig(typ reflect.Type, prefix string, visitin
 		if !flatten {
 			fieldPath = joinFieldPath(prefix, jsonName)
 		}
-		for _, raw := range strings.Split(field.Tag.Get("validate"), ",") {
-			raw = strings.TrimSpace(raw)
-			if raw == "" {
-				continue
-			}
-			parts := strings.SplitN(raw, "=", 2)
-			rule, param := parts[0], ""
-			if len(parts) == 2 {
-				param = parts[1]
-			}
-			if err := v.validateRuleConfig(fieldPath, rule, param, field.Type); err != nil {
-				return err
+		if field.IsExported() {
+			for _, raw := range strings.Split(field.Tag.Get("validate"), ",") {
+				raw = strings.TrimSpace(raw)
+				if raw == "" {
+					continue
+				}
+				parts := strings.SplitN(raw, "=", 2)
+				rule, param := parts[0], ""
+				if len(parts) == 2 {
+					param = parts[1]
+				}
+				if err := v.validateRuleConfig(fieldPath, rule, param, field.Type); err != nil {
+					return err
+				}
 			}
 		}
 		if err := v.validateStructConfig(field.Type, fieldPath, visiting); err != nil {
@@ -278,7 +280,7 @@ func (v Validator) collectPlans(value reflect.Value, prefix string, visiting map
 		typ := value.Type()
 		for i := 0; i < value.NumField(); i++ {
 			field := typ.Field(i)
-			if !field.IsExported() {
+			if !field.IsExported() && !isUnexportedEmbeddedStruct(field) {
 				continue
 			}
 			jsonName, skip, flatten := validationFieldName(field)
@@ -291,17 +293,19 @@ func (v Validator) collectPlans(value reflect.Value, prefix string, visiting map
 			}
 			fieldValue := value.Field(i)
 			plan := fieldPlan{name: fieldPath, value: fieldValue}
-			for _, raw := range strings.Split(field.Tag.Get("validate"), ",") {
-				raw = strings.TrimSpace(raw)
-				if raw == "" {
-					continue
+			if field.IsExported() {
+				for _, raw := range strings.Split(field.Tag.Get("validate"), ",") {
+					raw = strings.TrimSpace(raw)
+					if raw == "" {
+						continue
+					}
+					parts := strings.SplitN(raw, "=", 2)
+					rule, param := parts[0], ""
+					if len(parts) == 2 {
+						param = parts[1]
+					}
+					plan.rules = append(plan.rules, plannedRule{name: rule, param: param})
 				}
-				parts := strings.SplitN(raw, "=", 2)
-				rule, param := parts[0], ""
-				if len(parts) == 2 {
-					param = parts[1]
-				}
-				plan.rules = append(plan.rules, plannedRule{name: rule, param: param})
 			}
 			if len(plan.rules) > 0 {
 				*plans = append(*plans, plan)
@@ -339,6 +343,17 @@ func validationFieldName(field reflect.StructField) (name string, skip, flatten 
 		return "", false, true
 	}
 	return field.Name, false, false
+}
+
+func isUnexportedEmbeddedStruct(field reflect.StructField) bool {
+	if !field.Anonymous || field.IsExported() {
+		return false
+	}
+	typ := field.Type
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	return typ.Kind() == reflect.Struct
 }
 
 func joinFieldPath(prefix, name string) string {

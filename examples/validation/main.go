@@ -13,6 +13,10 @@ type Signup struct {
 }
 
 func main() {
+	run()
+}
+
+func run() {
 	validate := requestvalidator.New()
 	input := Signup{Email: "ada@example.test", Age: 17}
 	if err := validate.Struct(input); err != nil {

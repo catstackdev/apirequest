@@ -15,6 +15,10 @@ type CreateUser struct {
 }
 
 func main() {
+	_ = http.ListenAndServe(":8080", apiresponse.Recover(newHandler()))
+}
+
+func newHandler() http.Handler {
 	validate := requestvalidator.New()
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /users", func(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +46,7 @@ func main() {
 		}
 		_ = apiresponse.Write(w, http.StatusCreated, apiresponse.OK(input))
 	})
-	_ = http.ListenAndServe(":8080", apiresponse.Recover(mux))
+	return mux
 }
 
 func writeError(w http.ResponseWriter, err error) {

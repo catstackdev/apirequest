@@ -382,6 +382,15 @@ func TestValidatorEmbeddedStructPaths(t *testing.T) {
 	type Named struct {
 		Embedded `json:"location"`
 	}
+	type privateEmbedded struct {
+		City string `json:"city" validate:"required"`
+	}
+	type PrivateFlat struct {
+		privateEmbedded
+	}
+	type PrivatePointerFlat struct {
+		*privateEmbedded
+	}
 
 	for _, test := range []struct {
 		name  string
@@ -390,6 +399,8 @@ func TestValidatorEmbeddedStructPaths(t *testing.T) {
 	}{
 		{"flattened", Flat{}, "city"},
 		{"named", Named{}, "location.city"},
+		{"unexported embedded struct", PrivateFlat{}, "city"},
+		{"unexported embedded struct pointer", PrivatePointerFlat{&privateEmbedded{}}, "city"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := (Validator{}).Validate(test.input)
@@ -639,4 +650,181 @@ func TestValidatorUnsupportedOneOfTypeIsConfigurationError(t *testing.T) {
 		Value struct{ Name string } `validate:"oneof=a|b"`
 	}
 	assertConfigError(t, (Validator{}).Validate(Input{}), ErrUnsupportedRuleType)
+}
+
+func TestValidatorRemainingConfigurationAndRuleCases(t *testing.T) {
+	var nilValidator *Validator
+	assertConfigError(t, nilValidator.ConfigurationError(), ErrInvalidValidationConfig)
+	assertConfigError(t, nilValidator.RegisterRule("x", func(ValidationContext) bool { return true }), ErrInvalidValidationConfig)
+	assertConfigError(t, nilValidator.RegisterRuleOnEmpty("x", func(ValidationContext) bool { return true }), ErrInvalidValidationConfig)
+	if err := (Validator{}).Validate(nil); err == nil {
+		t.Fatal("Validate(nil) error = nil")
+	}
+	if err := (Validator{}).Validate(7); err == nil {
+		t.Fatal("Validate(non-struct) error = nil")
+	}
+	var nilRoot *struct {
+		Value string `validate:"required"`
+	}
+	if err := (Validator{}).Validate(nilRoot); err == nil {
+		t.Fatal("Validate(nil struct pointer) error = nil")
+	}
+
+	invalidRegistration := Validator{}
+	if err := invalidRegistration.RegisterRule("custom", nil); err == nil {
+		t.Fatal("RegisterRule(nil) error = nil")
+	}
+	assertConfigError(t, NewValidator(WithRule("custom", nil)).ConfigurationError(), ErrInvalidValidationConfig)
+	var zeroConfigured Validator
+	if err := zeroConfigured.RegisterRule("custom", func(ValidationContext) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	v := NewValidator()
+	if err := v.RegisterRuleOnEmpty("custom", func(ctx ValidationContext) bool { return ctx.Value == "x" }); err != nil {
+		t.Fatal(err)
+	}
+	type input struct {
+		Value string `validate:"custom"`
+	}
+	if err := v.Validate(input{}); err == nil {
+		t.Fatal("empty custom rule expected failure")
+	}
+
+	var zero Validator
+	WithMessage("required", "{field}:{param}")(&zero)
+	if got := zero.message("required", "Value", "p"); got != "Value:p" {
+		t.Fatalf("zero validator message = %q", got)
+	}
+
+	if (Validator{}).checkRule("unknown", ValidationContext{Value: "present"}) {
+		t.Fatal("unknown checkRule returned true")
+	}
+	if (Validator{}).checkRule("required", ValidationContext{Value: (*string)(nil)}) {
+		t.Fatal("required nil pointer returned true")
+	}
+	if dereferencedKind(nil) != reflect.Invalid {
+		t.Fatal("dereferencedKind(nil) != Invalid")
+	}
+	if joinFieldPath("", "") != "" || joinFieldPath("parent", "") != "parent" {
+		t.Fatal("joinFieldPath empty handling failed")
+	}
+	plans := []fieldPlan(nil)
+	if err := (Validator{}).collectPlans(reflect.Value{}, "", nil, &plans); err != nil {
+		t.Fatal(err)
+	}
+	var nilInterface any
+	if err := (Validator{}).collectPlans(reflect.ValueOf(&nilInterface).Elem(), "", nil, &plans); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidatorNumericAndCollectionRuleBranches(t *testing.T) {
+	values := []any{
+		struct {
+			V int8 `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V int16 `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V int32 `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V uint `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V uint8 `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V uint16 `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V uint32 `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V uintptr `validate:"min=1,max=3"`
+		}{V: 2},
+		struct {
+			V float32 `validate:"min=1.5,max=2.5"`
+		}{V: 2},
+		struct {
+			V float64 `validate:"min=1.5,max=2.5"`
+		}{V: 2},
+		struct {
+			V [2]int `validate:"min=1,max=3"`
+		}{V: [2]int{}},
+		struct {
+			V map[string]int `validate:"min=1,max=3"`
+		}{V: map[string]int{"a": 1}},
+		struct {
+			V bool `validate:"oneof=true|false"`
+		}{V: true},
+		struct {
+			V float64 `validate:"oneof=1|2"`
+		}{V: 1},
+	}
+	for _, value := range values {
+		if err := (Validator{}).Validate(value); err != nil {
+			t.Errorf("Validate(%T) error = %v", value, err)
+		}
+	}
+	if meetsMinMax(reflect.ValueOf(1), "bad", "min") {
+		t.Fatal("invalid min parameter returned true")
+	}
+	if !meetsMinMax(reflect.ValueOf(float64(2)), "1.5", "min") || !meetsMinMax(reflect.ValueOf(float64(2)), "2.5", "max") {
+		t.Fatal("float min/max branch failed")
+	}
+	if meetsMinMax(reflect.ValueOf(true), "1", "min") {
+		t.Fatal("unsupported min/max value returned true")
+	}
+}
+
+func TestValidatorCollectsValidInterfaceHeldStruct(t *testing.T) {
+	type Child struct {
+		Value string `json:"value" validate:"required"`
+	}
+	type Input struct {
+		Child any `json:"child"`
+	}
+	err := (Validator{}).Validate(Input{Child: Child{}})
+	var requestErr *Error
+	if !errors.As(err, &requestErr) || len(requestErr.Details) != 1 || requestErr.Details[0].Field != "child.value" {
+		t.Fatalf("Validate() = %#v, want child.value", err)
+	}
+}
+
+func TestValidatorCollectPlansReturnsInterfaceSchemaError(t *testing.T) {
+	type Invalid struct {
+		Value string `validate:"not_registered"`
+	}
+	items := []any{Invalid{}}
+	var plans []fieldPlan
+	err := (Validator{}).collectPlans(reflect.ValueOf(items), "items", make(map[pointerVisit]bool), &plans)
+	assertConfigError(t, err, ErrUnknownValidationRule)
+}
+
+func TestValidatorFieldNamesAndMapValues(t *testing.T) {
+	type Child struct {
+		Value string `json:"value" validate:"required"`
+	}
+	type Input struct {
+		Ignored  string           `json:"-" validate:"unknown"`
+		ByName   Child            `json:"named"`
+		Children map[string]Child `json:"children"`
+		hidden   string           `validate:"unknown"`
+	}
+	if err := (Validator{}).Validate(Input{ByName: Child{Value: "ok"}, Children: map[string]Child{"x": {}}}); err != nil {
+		t.Fatalf("map values should not be traversed: %v", err)
+	}
+	var detail *Error
+	err := (Validator{}).Validate(Input{ByName: Child{}})
+	if !errors.As(err, &detail) || len(detail.Details) != 1 || detail.Details[0].Field != "named.value" {
+		t.Fatalf("Validate() = %#v, want only named.value", err)
+	}
+	if name, skip, flatten := validationFieldName(reflect.StructField{Name: "X", Type: reflect.TypeOf(Child{}), Tag: `json:"-"`}); !skip || flatten || name != "" {
+		t.Fatal("json '-' field handling failed")
+	}
+	if name, skip, flatten := validationFieldName(reflect.StructField{Name: "Child", Anonymous: true, Type: reflect.TypeOf(Child{})}); skip || !flatten || name != "" {
+		t.Fatal("anonymous struct flattening failed")
+	}
 }

@@ -18,7 +18,8 @@ type BodyDecoder[T any] func(io.Reader) (T, error)
 
 // Decode parses a JSON request body into T with safe defaults.
 func Decode[T any](r *http.Request, opts ...Option) (T, error) {
-	return decodeRequest(nil, r, jsonDecoder[T](opts), opts...)
+	cfg := options(opts)
+	return decodeRequestWithConfig(nil, r, jsonDecoder[T](cfg.DisallowUnknownFields), cfg)
 }
 
 var errTrailingJSON = errors.New("request body must contain a single value")
@@ -26,21 +27,23 @@ var errTrailingJSON = errors.New("request body must contain a single value")
 // DecodeRequest parses JSON and accepts a ResponseWriter for HTTP/1 close
 // handling when the body exceeds its limit.
 func DecodeRequest[T any](w http.ResponseWriter, r *http.Request, opts ...Option) (T, error) {
-	return decodeRequest(w, r, jsonDecoder[T](opts), opts...)
+	cfg := options(opts)
+	return decodeRequestWithConfig(w, r, jsonDecoder[T](cfg.DisallowUnknownFields), cfg)
 }
 
 // DecodeUsing applies the same size and content-type checks as Decode, then
 // calls decoder with the request body. Use WithContentType to configure the
 // expected media type. The decoder must consume exactly the input it accepts.
 func DecodeUsing[T any](r *http.Request, decoder BodyDecoder[T], opts ...Option) (T, error) {
-	return decodeRequest(nil, r, decoder, opts...)
+	cfg := options(opts)
+	return decodeRequestWithConfig(nil, r, decoder, cfg)
 }
 
-func jsonDecoder[T any](opts []Option) BodyDecoder[T] {
+func jsonDecoder[T any](disallowUnknownFields bool) BodyDecoder[T] {
 	return func(reader io.Reader) (T, error) {
 		var value T
 		decoder := json.NewDecoder(reader)
-		if options(opts).DisallowUnknownFields {
+		if disallowUnknownFields {
 			decoder.DisallowUnknownFields()
 		}
 		if err := decoder.Decode(&value); err != nil {
@@ -54,7 +57,7 @@ func jsonDecoder[T any](opts []Option) BodyDecoder[T] {
 	}
 }
 
-func decodeRequest[T any](w http.ResponseWriter, r *http.Request, decoder BodyDecoder[T], opts ...Option) (T, error) {
+func decodeRequestWithConfig[T any](w http.ResponseWriter, r *http.Request, decoder BodyDecoder[T], cfg Options) (T, error) {
 	var zero T
 	if r == nil {
 		return zero, badRequest("request is required", nil)
@@ -62,7 +65,6 @@ func decodeRequest[T any](w http.ResponseWriter, r *http.Request, decoder BodyDe
 	if decoder == nil {
 		return zero, badRequest("request decoder is required", nil)
 	}
-	cfg := options(opts)
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "" && cfg.RequireContentType {
 		return zero, unsupportedMediaType()
@@ -77,7 +79,11 @@ func decodeRequest[T any](w http.ResponseWriter, r *http.Request, decoder BodyDe
 	if body == nil {
 		body = http.NoBody
 	}
-	data, err := io.ReadAll(io.LimitReader(body, cfg.MaxBodyBytes+1))
+	readLimit := cfg.MaxBodyBytes
+	if readLimit < int64(^uint64(0)>>1) {
+		readLimit++
+	}
+	data, err := io.ReadAll(io.LimitReader(body, readLimit))
 	if err != nil {
 		return zero, badRequest("could not read request body", err)
 	}
@@ -101,6 +107,11 @@ func decodeRequest[T any](w http.ResponseWriter, r *http.Request, decoder BodyDe
 }
 
 func mediaTypeMatches(actual, expected string) bool {
+	var err error
+	expected, _, err = mime.ParseMediaType(expected)
+	if err != nil {
+		return false
+	}
 	if actual == expected {
 		return true
 	}
