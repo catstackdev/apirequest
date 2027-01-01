@@ -96,7 +96,7 @@ func decodeRequestWithConfig[T any](w http.ResponseWriter, r *http.Request, deco
 	if len(bytes.TrimSpace(data)) == 0 {
 		return zero, badRequest("request body is empty", nil)
 	}
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) && (cfg.ContentType == "application/json" || strings.HasSuffix(cfg.ContentType, "+json")) {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) && isJSONMediaType(cfg.ContentType) {
 		return zero, badRequest("request body must not be null", nil)
 	}
 	value, err := decoder(bytes.NewReader(data))
@@ -116,4 +116,12 @@ func mediaTypeMatches(actual, expected string) bool {
 		return true
 	}
 	return expected == "application/json" && strings.HasPrefix(actual, "application/") && strings.HasSuffix(actual, "+json")
+}
+
+func isJSONMediaType(mediaType string) bool {
+	parsed, _, err := mime.ParseMediaType(mediaType)
+	if err != nil {
+		return false
+	}
+	return parsed == "application/json" || strings.HasSuffix(parsed, "+json")
 }

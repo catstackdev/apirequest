@@ -569,7 +569,7 @@ func validRuleName(name string) bool {
 	for i, char := range name {
 		letter := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char == '_'
 		digit := char >= '0' && char <= '9'
-		if !(letter || i > 0 && digit) {
+		if !letter && (i == 0 || !digit) {
 			return false
 		}
 	}

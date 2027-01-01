@@ -26,6 +26,36 @@ func TestDecodeUsingContentTypeComparisonIsCaseInsensitive(t *testing.T) {
 	}
 }
 
+func TestDecodeUsingRejectsNullForJSONMediaTypes(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		wantErr     bool
+	}{
+		{name: "application/json", contentType: "application/json", wantErr: true},
+		{name: "uppercase application/json", contentType: "Application/JSON", wantErr: true},
+		{name: "application/json with charset", contentType: "application/json; charset=utf-8", wantErr: true},
+		{name: "vendor JSON", contentType: "Application/Problem+JSON", wantErr: true},
+		{name: "non-JSON", contentType: "application/xml", wantErr: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest("POST", "/", strings.NewReader("null"))
+			req.Header.Set("Content-Type", tt.contentType)
+			got, err := DecodeUsing(req, func(reader io.Reader) (string, error) {
+				data, readErr := io.ReadAll(reader)
+				return string(data), readErr
+			}, WithContentType(tt.contentType))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("DecodeUsing() error = %v, wantErr %t", err, tt.wantErr)
+			}
+			if !tt.wantErr && got != "null" {
+				t.Fatalf("DecodeUsing() = %q, want %q", got, "null")
+			}
+		})
+	}
+}
+
 func TestDecodeMaxInt64BodyLimitDoesNotOverflow(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(`{"ok":true}`))
 	req.Header.Set("Content-Type", "application/json")

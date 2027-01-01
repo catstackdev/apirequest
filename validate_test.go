@@ -811,7 +811,8 @@ func TestValidatorFieldNamesAndMapValues(t *testing.T) {
 		Ignored  string           `json:"-" validate:"unknown"`
 		ByName   Child            `json:"named"`
 		Children map[string]Child `json:"children"`
-		hidden   string           `validate:"unknown"`
+		//nolint:unused // This field verifies that unexported validation tags are ignored.
+		hidden string `validate:"unknown"`
 	}
 	if err := (Validator{}).Validate(Input{ByName: Child{Value: "ok"}, Children: map[string]Child{"x": {}}}); err != nil {
 		t.Fatalf("map values should not be traversed: %v", err)
