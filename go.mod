@@ -3,7 +3,7 @@ module github.com/catstackdev/apirequest
 go 1.22
 
 require (
-	github.com/catstackdev/apiresponse v0.1.3-0.20261014110721-170597f04ea8
+	github.com/catstackdev/apiresponse v0.1.4
 	github.com/go-playground/validator/v10 v10.22.1
 )
 
