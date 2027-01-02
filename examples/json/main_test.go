@@ -31,7 +31,8 @@ func TestUserHandler(t *testing.T) {
 
 func TestWriteErrorForUnrelatedError(t *testing.T) {
 	w := httptest.NewRecorder()
-	writeError(w, errTest{})
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	writeError(w, r, errTest{})
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", w.Code)
 	}

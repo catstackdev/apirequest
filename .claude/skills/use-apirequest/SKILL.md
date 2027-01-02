@@ -8,9 +8,9 @@ description: >-
 
 # Using apirequest
 
-Library: `github.com/catstackdev/apirequest` (Go 1.22+). Read the project
-README for the complete API. Use this package at the HTTP request boundary:
-parse request data into typed values and return structured request errors. Keep
+Library: `github.com/catstackdev/apirequest` (Go 1.23+). Read the project README
+for the complete API. Use this package at the HTTP request boundary: parse
+request data into typed values and return structured request errors. Keep
 application business rules in the application layer.
 
 ## Boundaries
@@ -21,19 +21,17 @@ application business rules in the application layer.
   types such as UUIDs or enums.
 - Return an `*apirequest.Error` for malformed or invalid request input.
 - Do not add framework-specific behavior to `apirequest`.
-- `apirequest.Validator` remains supported. Use it when a project already
-  relies on its built-in rules; do not add new built-in rules for application
-  policy.
+- `apirequest.Validator` remains supported. Use it when a project already relies
+  on its built-in rules; do not add new built-in rules for application policy.
 - For richer struct validation, `integration/validator` optionally configures
-  go-playground/validator with JSON field names and converts its field errors
-  to `apirequest` errors. Preserve non-field validator errors when
-  `FromValidator` returns nil.
+  go-playground/validator with JSON field names and converts its field errors to
+  `apirequest` errors. Preserve non-field validator errors when `FromValidator`
+  returns nil.
 - Business validation belongs in the application layer, after parsing and any
   struct validation.
-- `integration/apiresponse` is optional. Use `Adapt` to convert an
-  `apirequest` error to an `apiresponse.ErrorBody`. The legacy
-  `integration/validator.Adapt` remains available but new code should use the
-  separate response integration.
+- `integration/apiresponse` is optional. Use `Adapt` to convert an `apirequest`
+  error to an `apiresponse.ErrorBody`. The legacy `integration/validator.Adapt`
+  remains available but new code should use the separate response integration.
 
 ## Decode a request body
 

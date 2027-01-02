@@ -20,7 +20,7 @@ func newHandler() http.Handler {
 			if mapped := responseadapter.Adapt(err); mapped != nil {
 				err = mapped
 			}
-			_ = apiresponse.WriteError(w, err)
+			_ = apiresponse.WriteError(w, r, err)
 			return
 		}
 		_ = apiresponse.Write(w, http.StatusOK, apiresponse.OK(map[string]int{"page": page}))

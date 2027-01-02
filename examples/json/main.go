@@ -33,13 +33,13 @@ func newHandler() http.Handler {
 			}
 		}
 		if err != nil {
-			writeError(w, err)
+			writeError(w, r, err)
 			return
 		}
 
 		// Business rules belong in the application layer after struct validation.
 		if input.Name == "system" {
-			writeError(w, apiresponse.Validation(apiresponse.Detail{
+			writeError(w, r, apiresponse.Validation(apiresponse.Detail{
 				Field: "name", Code: "reserved_name", Message: "name is reserved",
 			}))
 			return
@@ -49,9 +49,9 @@ func newHandler() http.Handler {
 	return mux
 }
 
-func writeError(w http.ResponseWriter, err error) {
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if mapped := responseadapter.Adapt(err); mapped != nil {
 		err = mapped
 	}
-	_ = apiresponse.WriteError(w, err)
+	_ = apiresponse.WriteError(w, r, err)
 }
